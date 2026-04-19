@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinVault — Your Personal Finance Hub</title>
+  <meta name="description" content="FinVault is your all-in-one personal finance dashboard. Track salary slips, Form 16, investments, savings, and get AI-powered advice.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2300d4aa'/><text y='.9em' font-size='70' x='12'>₹</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e1a;--bg2:#111827;--bg3:#1a2235;--card:#1e2d45;
+  --accent:#00d4aa;--accent2:#3b82f6;--accent3:#f59e0b;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --border:rgba(255,255,255,0.07);--green:#10b981;--red:#ef4444;
+  --radius:12px;--radius-sm:8px;
+}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;min-height:100vh;overflow-x:hidden}
+h1,h2,h3,.logo-text,.nav-title,.sec-title,.metric-val,.calc-result-val,.hero-title{font-family:'Syne',sans-serif}
+
+/* ===== AUTH OVERLAY ===== */
+#authOverlay{position:fixed;inset:0;background:var(--bg);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px}
+.auth-box{background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:40px 36px;width:100%;max-width:420px}
+.auth-logo{width:52px;height:52px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:14px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:22px;color:#fff;margin:0 auto 16px}
+.auth-title{font-size:24px;font-weight:700;text-align:center;margin-bottom:6px}
+.auth-sub{font-size:13px;color:var(--text2);text-align:center;margin-bottom:28px}
+.auth-tabs{display:flex;background:var(--bg3);border-radius:8px;padding:3px;margin-bottom:24px}
+.auth-tab{flex:1;padding:7px;text-align:center;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;color:var(--text2);transition:all .2s}
+.auth-tab.active{background:var(--accent);color:#000}
+.form-group{margin-bottom:14px}
+.form-group label{font-size:12px;color:var(--text2);margin-bottom:5px;display:block}
+.form-group input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:14px;font-family:'DM Sans',sans-serif;transition:border .2s}
+.form-group input:focus{outline:none;border-color:var(--accent)}
+.btn-auth{width:100%;padding:12px;background:linear-gradient(135deg,var(--accent),#00b894);border:none;border-radius:8px;color:#000;font-size:14px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;margin-top:6px;transition:opacity .2s}
+.btn-auth:hover{opacity:.85}
+.auth-divider{text-align:center;color:var(--text3);font-size:12px;margin:16px 0;position:relative}
+.auth-divider::before,.auth-divider::after{content:'';position:absolute;top:50%;width:42%;height:1px;background:var(--border)}
+.auth-divider::before{left:0}.auth-divider::after{right:0}
+.btn-google{width:100%;padding:11px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-weight:500;font-family:'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:all .2s}
+.btn-google:hover{background:var(--card);border-color:rgba(255,255,255,.15)}
+.auth-err{color:#f87171;font-size:12px;text-align:center;margin-top:8px;min-height:18px}
+
+/* ===== LANDING PAGE ===== */
+#landing{display:none}
+.hero{background:linear-gradient(135deg,#0a0e1a 0%,#0d1a2e 100%);padding:80px 20px 60px;text-align:center;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(0,212,170,.12),transparent 70%)}
+.hero-badge{display:inline-block;background:rgba(0,212,170,.12);border:1px solid rgba(0,212,170,.3);color:var(--accent);padding:5px 14px;border-radius:99px;font-size:12px;font-weight:500;margin-bottom:20px}
+.hero-title{font-size:clamp(32px,6vw,62px);font-weight:800;line-height:1.1;margin-bottom:18px;background:linear-gradient(135deg,#fff,var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-sub{font-size:clamp(14px,2vw,18px);color:var(--text2);max-width:560px;margin:0 auto 32px;line-height:1.7}
+.hero-btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn-hero-primary{padding:14px 32px;background:var(--accent);color:#000;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s}
+.btn-hero-primary:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,212,170,.3)}
+.btn-hero-outline{padding:14px 32px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:10px;font-size:15px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s}
+.btn-hero-outline:hover{border-color:var(--accent);color:var(--accent)}
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;padding:60px 20px;max-width:1000px;margin:0 auto}
+.feat-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:24px;transition:all .3s}
+.feat-card:hover{border-color:rgba(0,212,170,.3);transform:translateY(-4px)}
+.feat-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:14px}
+.feat-title{font-size:15px;font-weight:600;margin-bottom:8px}
+.feat-desc{font-size:13px;color:var(--text2);line-height:1.6}
+.landing-footer{background:var(--bg2);border-top:1px solid var(--border);padding:24px;text-align:center;color:var(--text3);font-size:12px}
+
+/* ===== MAIN APP ===== */
+#app{display:none}
+.nav{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;gap:10px;height:54px;position:sticky;top:0;z-index:100}
+.nav-logo{width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:14px;color:#fff;flex-shrink:0}
+.nav-title{font-size:15px;font-weight:700;color:var(--text);flex:1}
+.nav-tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.nav-tabs::-webkit-scrollbar{display:none}
+.tab{padding:6px 11px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:500;color:var(--text2);white-space:nowrap;transition:all .2s;border:none;background:none;font-family:'DM Sans',sans-serif}
+.tab.active{background:var(--accent);color:#000}
+.tab:hover:not(.active){background:var(--bg3);color:var(--text)}
+.nav-user{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.user-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent2),#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;cursor:pointer}
+.btn-logout{padding:5px 10px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text2);font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif}
+.btn-logout:hover{border-color:#ef4444;color:#ef4444}
+
+.main{padding:16px;max-width:960px;margin:0 auto}
+.section{display:none}
+.section.active{display:block}
+
+/* CARDS */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px}
+.card-sm{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+
+/* METRIC CARDS */
+.metric{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.metric-label{font-size:11px;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.metric-val{font-size:22px;font-family:'Syne',sans-serif;font-weight:700;color:var(--text)}
+.metric-sub{font-size:11px;margin-top:4px}
+.up{color:var(--green)}.down{color:var(--red)}
+
+.prog-bar{height:6px;background:var(--bg2);border-radius:99px;overflow:hidden;margin-top:8px}
+.prog-fill{height:100%;border-radius:99px;transition:width .6s}
+
+/* BUTTONS */
+.btn{padding:8px 16px;border-radius:8px;border:none;cursor:pointer;font-size:13px;font-weight:500;transition:all .2s;font-family:'DM Sans',sans-serif}
+.btn-primary{background:var(--accent);color:#000}
+.btn-primary:hover{opacity:.85}
+.btn-outline{background:transparent;color:var(--text2);border:1px solid var(--border)}
+.btn-outline:hover{background:var(--bg3);color:var(--text)}
+.btn-sm{padding:5px 11px;font-size:12px;border-radius:6px}
+.btn-danger{background:rgba(239,68,68,.1);color:#f87171;border:1px solid rgba(239,68,68,.2)}
+
+/* TAGS */
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:500}
+.tag-green{background:rgba(16,185,129,.15);color:#34d399}
+.tag-red{background:rgba(239,68,68,.15);color:#f87171}
+.tag-blue{background:rgba(59,130,246,.15);color:#60a5fa}
+.tag-amber{background:rgba(245,158,11,.15);color:#fbbf24}
+
+/* INPUTS */
+input[type=text],input[type=number],input[type=email],input[type=password],select,textarea{
+  background:var(--bg2);border:1px solid var(--border);border-radius:8px;
+  padding:8px 12px;color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif;width:100%
+}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+
+/* CHAT */
+.chat-wrap{display:flex;flex-direction:column;height:440px;background:var(--bg3);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.chat-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.msg{max-width:78%;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.6;word-break:break-word}
+.msg-ai{background:var(--card);color:var(--text);align-self:flex-start;border-bottom-left-radius:4px}
+.msg-user{background:var(--accent);color:#000;align-self:flex-end;border-bottom-right-radius:4px;font-weight:500}
+.chat-input-row{display:flex;gap:8px;padding:10px;background:var(--bg2);border-top:1px solid var(--border)}
+.chat-input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'DM Sans',sans-serif}
+.chat-input:focus{outline:none;border-color:var(--accent)}
+.voice-btn{width:36px;height:36px;border-radius:8px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;transition:all .2s;flex-shrink:0}
+.voice-btn.idle{background:var(--bg3);color:var(--text2)}
+.voice-btn.listening{background:var(--red);color:#fff;animation:pulse .8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+
+/* FILE */
+.upload-zone{border:2px dashed var(--border);border-radius:10px;padding:24px;text-align:center;cursor:pointer;transition:all .2s}
+.upload-zone:hover{border-color:var(--accent);background:rgba(0,212,170,.04)}
+.file-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3);border-radius:8px;margin-bottom:8px}
+.file-icon{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+
+/* TABLE */
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;color:var(--text3);text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.5px}
+td{padding:10px;border-bottom:1px solid rgba(255,255,255,.03);font-size:13px}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.sec-title{font-size:16px;font-weight:700;color:var(--text)}
+.sec-sub{font-size:12px;color:var(--text3);margin-top:2px}
+
+.calc-result{background:linear-gradient(135deg,rgba(0,212,170,.1),rgba(59,130,246,.07));border:1px solid rgba(0,212,170,.25);border-radius:10px;padding:16px;margin-top:12px}
+.calc-result-val{font-size:28px;font-family:'Syne',sans-serif;font-weight:700;color:var(--accent)}
+
+.news-item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+.news-item:last-child{border-bottom:none}
+.news-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px}
+
+.suggest-card{background:var(--bg3);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;padding:12px 14px;margin-bottom:10px}
+
+/* PROFILE */
+.profile-avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;font-family:'Syne',sans-serif;color:#fff;margin:0 auto 12px}
+
+/* SPINNER / TYPING */
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.typing span{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--text3);margin:0 2px;animation:bounce 1s infinite}
+.typing span:nth-child(2){animation-delay:.15s}
+.typing span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
+
+.bold{font-weight:500}.text2{color:var(--text2)}.text3{color:var(--text3)}
+.f12{font-size:12px}.f13{font-size:13px}.f20{font-size:20px;font-family:'Syne',sans-serif;font-weight:700}
+.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mb12{margin-bottom:12px}.mb16{margin-bottom:16px}
+.row{display:flex;gap:12px;align-items:center}
+
+@media(max-width:640px){
+  .grid4{grid-template-columns:1fr 1fr}
+  .grid3{grid-template-columns:1fr 1fr}
+  .grid2{grid-template-columns:1fr}
+  .hero-title{font-size:30px}
+  .auth-box{padding:28px 20px}
+  .features-grid{padding:40px 16px}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== AUTH OVERLAY ===== -->
+<div id="authOverlay">
+  <div class="auth-box">
+    <div class="auth-logo">₹</div>
+    <div class="auth-title">FinVault</div>
+    <div class="auth-sub">Your personal finance command centre</div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchAuth('login')">Sign In</div>
+      <div class="auth-tab" onclick="switchAuth('signup')">Create Account</div>
+    </div>
+    <!-- LOGIN -->
+    <div id="loginForm">
+      <div class="form-group"><label>Email</label><input type="email" id="loginEmail" placeholder="you@email.com"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="loginPass" placeholder="Your password"></div>
+      <button class="btn-auth" onclick="emailLogin()">Sign In to FinVault</button>
+      <div class="auth-divider">or</div>
+      <button class="btn-google" onclick="googleLogin()">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.2l6.7-6.7C35.8 2.5 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6.1C12.4 13.1 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8C43.6 37.5 46.5 31.5 46.5 24.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.6-1.7-.9-3.5-.9-5.4 0-1.9.3-3.7.9-5.4l-7.8-6.1C1 14.8 0 19.3 0 24s1 9.2 2.7 13.3l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.3 0 11.6-2.1 15.5-5.7l-7.5-5.8c-2.1 1.4-4.8 2.2-8 2.2-6.3 0-11.6-3.6-13.5-8.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>
+        Continue with Google
+      </button>
+    </div>
+    <!-- SIGNUP -->
+    <div id="signupForm" style="display:none">
+      <div class="form-group"><label>Full Name</label><input type="text" id="signupName" placeholder="Your name"></div>
+      <div class="form-group"><label>Email</label><input type="email" id="signupEmail" placeholder="you@email.com"></div>
+      <div class="form-group"><label>Password</label><input type="password" id="signupPass" placeholder="Min 6 characters"></div>
+      <button class="btn-auth" onclick="emailSignup()">Create My FinVault</button>
+      <div class="auth-divider">or</div>
+      <button class="btn-google" onclick="googleLogin()">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.2l6.7-6.7C35.8 2.5 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6.1C12.4 13.1 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8C43.6 37.5 46.5 31.5 46.5 24.5z"/><path fill="#FBBC05" d="M10.5 28.6c-.6-1.7-.9-3.5-.9-5.4 0-1.9.3-3.7.9-5.4l-7.8-6.1C1 14.8 0 19.3 0 24s1 9.2 2.7 13.3l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.3 0 11.6-2.1 15.5-5.7l-7.5-5.8c-2.1 1.4-4.8 2.2-8 2.2-6.3 0-11.6-3.6-13.5-8.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>
+        Sign up with Google
+      </button>
+    </div>
+    <div class="auth-err" id="authErr"></div>
+    <p style="text-align:center;font-size:12px;color:var(--text3);margin-top:16px">
+      <a href="#" onclick="showLanding()" style="color:var(--accent);text-decoration:none">View website first →</a>
+    </p>
+  </div>
+</div>
+
+<!-- ===== LANDING PAGE ===== -->
+<div id="landing">
+  <nav style="background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:15px;color:#fff">₹</div>
+      <span style="font-family:'Syne',sans-serif;font-size:17px;font-weight:700">FinVault</span>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-outline btn-sm" onclick="showAuth('login')">Sign In</button>
+      <button class="btn btn-primary btn-sm" onclick="showAuth('signup')">Get Started Free</button>
+    </div>
+  </nav>
+
+  <div class="hero">
+    <div class="hero-badge">🇮🇳 Built for India</div>
+    <div class="hero-title">Your Finances.<br>All in One Place.</div>
+    <div class="hero-sub">Salary slips, Form 16, investments, savings, tax calculator, AI advisor — everything you need to master your money.</div>
+    <div class="hero-btns">
+      <button class="btn-hero-primary" onclick="showAuth('signup')">Start for Free — No Credit Card</button>
+      <button class="btn-hero-outline" onclick="showAuth('login')">Sign In</button>
+    </div>
+  </div>
+
+  <div class="features-grid">
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(0,212,170,.12)">📄</div>
+      <div class="feat-title">Document Vault</div>
+      <div class="feat-desc">Safely store salary slips, Form 16, ITR, loan statements and all your financial documents in one place.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(59,130,246,.12)">📊</div>
+      <div class="feat-title">Investment Tracker</div>
+      <div class="feat-desc">Track mutual funds, stocks, SIPs, PPF, gold and FDs. See your full portfolio at a glance with live P&L.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(245,158,11,.12)">🧮</div>
+      <div class="feat-title">Finance Calculators</div>
+      <div class="feat-desc">EMI, SIP returns, income tax (old vs new regime), FD maturity — all calculators built in.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(139,92,246,.12)">🤖</div>
+      <div class="feat-title">AI Finance Advisor</div>
+      <div class="feat-desc">Chat with your personal AI advisor. Ask about taxes, investments, budgeting — even by voice.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(16,185,129,.12)">💡</div>
+      <div class="feat-title">Smart Suggestions</div>
+      <div class="feat-desc">Get personalised tips to save tax, cut expenses, and grow wealth based on your actual numbers.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon" style="background:rgba(239,68,68,.12)">📰</div>
+      <div class="feat-title">Finance News</div>
+      <div class="feat-desc">Stay updated with RBI policy, market moves, tax deadlines and SEBI updates — curated for India.</div>
+    </div>
+  </div>
+
+  <div style="text-align:center;padding:40px 20px 60px">
+    <div style="font-family:'Syne',sans-serif;font-size:26px;font-weight:700;margin-bottom:12px">Ready to take control?</div>
+    <div style="color:var(--text2);font-size:14px;margin-bottom:24px">Join thousands of Indians managing their money smarter</div>
+    <button class="btn-hero-primary" onclick="showAuth('signup')">Create Your Free Account</button>
+  </div>
+
+  <div class="landing-footer">
+    © 2026 FinVault · Your data is encrypted and secure · <a href="#" style="color:var(--accent);text-decoration:none">Privacy Policy</a> · <a href="#" style="color:var(--accent);text-decoration:none">Terms</a>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div id="app">
+  <div class="nav">
+    <div class="nav-logo">₹</div>
+    <span class="nav-title">FinVault</span>
+    <div class="nav-tabs">
+      <button class="tab active" onclick="showTab('dashboard')">Dashboard</button>
+      <button class="tab" onclick="showTab('documents')">Documents</button>
+      <button class="tab" onclick="showTab('investments')">Investments</button>
+      <button class="tab" onclick="showTab('calculator')">Calculator</button>
+      <button class="tab" onclick="showTab('news')">News</button>
+      <button class="tab" onclick="showTab('chat')">AI Chat</button>
+      <button class="tab" onclick="showTab('profile')">Profile</button>
+    </div>
+    <div class="nav-user">
+      <div class="user-avatar" id="userAvatar" onclick="showTab('profile')">U</div>
+      <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- DASHBOARD -->
+    <div id="dashboard" class="section active">
+      <div class="sec-hdr mb12">
+        <div><div class="sec-title">Financial Overview</div><div class="sec-sub" id="dashDate">April 2026</div></div>
+        <span class="tag tag-green">Healthy</span>
+      </div>
+      <div class="grid4 mb12">
+        <div class="metric"><div class="metric-label">Monthly Income</div><div class="metric-val" id="d-income">₹—</div><div class="metric-sub up" id="d-income-sub">Loading...</div></div>
+        <div class="metric"><div class="metric-label">Total Savings</div><div class="metric-val" id="d-savings">₹—</div><div class="metric-sub up">Across all accounts</div></div>
+        <div class="metric"><div class="metric-label">Investments</div><div class="metric-val" id="d-invest">₹—</div><div class="metric-sub up">Portfolio value</div></div>
+        <div class="metric"><div class="metric-label">Monthly Spend</div><div class="metric-val" id="d-spend">₹—</div><div class="metric-sub down" id="d-spend-sub">This month</div></div>
+      </div>
+      <div class="grid2 mb12">
+        <div class="card">
+          <div class="sec-hdr mb12"><span class="bold f13">Spending Breakdown</span><span class="f12 text3">This month</span></div>
+          <div style="position:relative;height:180px"><canvas id="spendChart" role="img" aria-label="Spending breakdown pie chart"></canvas></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px" id="spendLegend"></div>
+        </div>
+        <div class="card">
+          <div class="sec-hdr mb12"><span class="bold f13">6-Month Income Trend</span><span class="f12 text3">₹ per month</span></div>
+          <div style="position:relative;height:180px"><canvas id="trendChart" role="img" aria-label="Income trend chart"></canvas></div>
+        </div>
+      </div>
+      <div class="card mb12">
+        <div class="sec-hdr mb12"><span class="bold f13">Savings Goals</span><button class="btn btn-sm btn-outline" onclick="showTab('profile')">Edit Goals</button></div>
+        <div id="goalsContainer" class="grid3">
+          <div class="text3 f12">No goals set yet. Add them in Profile.</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sec-hdr mb12"><span class="bold f13">AI Suggestions</span><span class="tag tag-blue">Smart Tips</span></div>
+        <div class="suggest-card" style="border-left-color:#00d4aa">
+          <div class="bold f13" style="color:var(--accent)">Max your 80C limit</div>
+          <div class="f12 text2 mt8">Invest up to ₹1,50,000 in ELSS, PPF or NPS before March 31 to save up to ₹46,800 in taxes under the old regime.</div>
+        </div>
+        <div class="suggest-card" style="border-left-color:#3b82f6">
+          <div class="bold f13" style="color:#60a5fa">Start or increase your SIP</div>
+          <div class="f12 text2 mt8">A ₹5,000/month SIP at 12% CAGR over 15 years grows to ₹25.2L. Time in market beats timing the market.</div>
+        </div>
+        <div class="suggest-card" style="border-left-color:#f59e0b">
+          <div class="bold f13" style="color:#fbbf24">Build 6-month emergency fund</div>
+          <div class="f12 text2 mt8">Keep 6 months of expenses in a liquid fund or high-interest savings account before investing in equities.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DOCUMENTS -->
+    <div id="documents" class="section">
+      <div class="sec-hdr mb12">
+        <div><div class="sec-title">Document Vault</div><div class="sec-sub">Salary slips, Form 16 & more</div></div>
+        <button class="btn btn-primary btn-sm" onclick="document.getElementById('fileInput').click()">+ Upload</button>
+      </div>
+      <input type="file" id="fileInput" style="display:none" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="handleUpload(event)">
+      <div class="card mb12">
+        <div class="bold f13 mb12">Salary Slips — Last 3 Months</div>
+        <div id="salaryFilesList">
+          <div class="f12 text3">No salary slips uploaded yet. Click + Upload to add.</div>
+        </div>
+        <div class="upload-zone mt12" onclick="document.getElementById('fileInput').click()">
+          <div style="font-size:24px;margin-bottom:8px">📎</div>
+          <div class="bold f13">Upload Salary Slip (PDF)</div>
+          <div class="f12 text3 mt8">Drag & drop or click · PDF, JPG, PNG</div>
+        </div>
+      </div>
+      <div class="card mb12">
+        <div class="bold f13 mb12">Form 16 · Tax Documents</div>
+        <div id="form16List"><div class="f12 text3">No Form 16 uploaded yet.</div></div>
+        <div class="upload-zone mt12" onclick="document.getElementById('fileInput').click()">
+          <div style="font-size:24px;margin-bottom:8px">🗂</div>
+          <div class="bold f13">Upload Form 16</div>
+          <div class="f12 text3 mt8">Annual tax document from your employer</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sec-hdr mb12"><span class="bold f13">Other Documents</span><button class="btn btn-sm btn-outline" onclick="document.getElementById('fileInput').click()">+ Add</button></div>
+        <div id="otherFilesList"><div class="f12 text3">No documents uploaded yet.</div></div>
+      </div>
+      <p class="f12 text3 mt12" style="text-align:center">🔒 All files are stored securely in your private Firebase Storage. Only you can access them.</p>
+    </div>
+
+    <!-- INVESTMENTS -->
+    <div id="investments" class="section">
+      <div class="sec-hdr mb12">
+        <div><div class="sec-title">My Portfolio</div><div class="sec-sub" id="portfolioTotal">Track all your investments</div></div>
+        <button class="btn btn-primary btn-sm" onclick="openAddInvestment()">+ Add</button>
+      </div>
+      <div class="grid4 mb12">
+        <div class="metric"><div class="metric-label">Mutual Funds</div><div class="metric-val" id="mf-total">₹0</div><div class="metric-sub up">SIP + Lumpsum</div></div>
+        <div class="metric"><div class="metric-label">Stocks</div><div class="metric-val" id="st-total">₹0</div><div class="metric-sub up">Equity</div></div>
+        <div class="metric"><div class="metric-label">PPF / EPF</div><div class="metric-val" id="ppf-total">₹0</div><div class="metric-sub up">Fixed return</div></div>
+        <div class="metric"><div class="metric-label">Gold / FD</div><div class="metric-val" id="gf-total">₹0</div><div class="metric-sub up">Safe assets</div></div>
+      </div>
+      <div class="card mb12">
+        <div class="sec-hdr mb12"><span class="bold f13">All Investments</span></div>
+        <div id="investmentTable"><div class="f12 text3">No investments added. Click + Add to get started.</div></div>
+      </div>
+      <!-- ADD INVESTMENT MODAL -->
+      <div id="addInvModal" style="display:none" class="card" style="border:1px solid rgba(0,212,170,.3)">
+        <div class="sec-hdr mb12"><span class="bold f13">Add Investment</span><button class="btn btn-sm btn-outline" onclick="document.getElementById('addInvModal').style.display='none'">✕ Close</button></div>
+        <div class="grid2" style="gap:12px;margin-bottom:12px">
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Investment Name</label><input type="text" id="inv-name" placeholder="e.g. Mirae Asset Bluechip"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Type</label>
+            <select id="inv-type"><option>Mutual Fund</option><option>Stock</option><option>PPF/EPF</option><option>Gold</option><option>FD</option><option>Crypto</option><option>Other</option></select>
+          </div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Amount Invested (₹)</label><input type="number" id="inv-invested" placeholder="100000"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Current Value (₹)</label><input type="number" id="inv-current" placeholder="120000"></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveInvestment()">Save Investment</button>
+      </div>
+    </div>
+
+    <!-- CALCULATOR -->
+    <div id="calculator" class="section">
+      <div class="sec-hdr mb12"><div><div class="sec-title">Calculators</div><div class="sec-sub">EMI, SIP, Tax & FD</div></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px" id="calcTabs">
+        <button class="btn btn-primary btn-sm" onclick="switchCalc('emi',this)">EMI</button>
+        <button class="btn btn-outline btn-sm" onclick="switchCalc('sip',this)">SIP Returns</button>
+        <button class="btn btn-outline btn-sm" onclick="switchCalc('tax',this)">Income Tax</button>
+        <button class="btn btn-outline btn-sm" onclick="switchCalc('fd',this)">FD Maturity</button>
+      </div>
+      <div id="calc-emi" class="card">
+        <div class="bold f13 mb12">EMI Calculator</div>
+        <div class="grid3" style="gap:12px;margin-bottom:12px">
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Loan Amount (₹)</label><input type="number" id="loanAmt" value="2000000" oninput="calcEMI()"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Annual Rate (%)</label><input type="number" id="loanRate" value="8.5" step="0.1" oninput="calcEMI()"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Tenure (months)</label><input type="number" id="loanTenure" value="240" oninput="calcEMI()"></div>
+        </div>
+        <div class="calc-result">
+          <div class="f12 text2 mb12">Monthly EMI</div>
+          <div class="calc-result-val" id="emiResult">₹17,356/mo</div>
+          <div class="grid3 mt12">
+            <div><div class="f12 text3">Total Payable</div><div class="bold mt8" id="emiTotal">₹41,65,440</div></div>
+            <div><div class="f12 text3">Total Interest</div><div class="bold mt8 down" id="emiInterest">₹21,65,440</div></div>
+            <div><div class="f12 text3">Principal</div><div class="bold mt8" id="emiPrincipal">₹20,00,000</div></div>
+          </div>
+        </div>
+      </div>
+      <div id="calc-sip" class="card" style="display:none">
+        <div class="bold f13 mb12">SIP Returns Calculator</div>
+        <div class="grid3" style="gap:12px;margin-bottom:12px">
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Monthly SIP (₹)</label><input type="number" id="sipAmt" value="10000" oninput="calcSIP()"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Expected Return (%/yr)</label><input type="number" id="sipRate" value="12" step="0.5" oninput="calcSIP()"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Duration (years)</label><input type="number" id="sipYears" value="15" oninput="calcSIP()"></div>
+        </div>
+        <div class="calc-result">
+          <div class="f12 text2 mb12">Estimated Maturity Value</div>
+          <div class="calc-result-val" id="sipResult">₹50,45,760</div>
+          <div class="grid3 mt12">
+            <div><div class="f12 text3">Total Invested</div><div class="bold mt8" id="sipInvested">₹18,00,000</div></div>
+            <div><div class="f12 text3">Est. Returns</div><div class="bold mt8 up" id="sipReturns">₹32,45,760</div></div>
+            <div><div class="f12 text3">Wealth Gain</div><div class="bold mt8 up" id="sipGain">180%</div></div>
+          </div>
+        </div>
+      </div>
+      <div id="calc-tax" class="card" style="display:none">
+        <div class="bold f13 mb12">Income Tax Calculator — FY 2025–26</div>
+        <div class="grid2" style="gap:12px;margin-bottom:12px">
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Annual Income (₹)</label><input type="number" id="taxIncome" value="1740000" oninput="calcTax()"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">80C Investments (₹)</label><input type="number" id="tax80c" value="150000" oninput="calcTax()"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">HRA Exemption (₹)</label><input type="number" id="taxHRA" value="120000" oninput="calcTax()"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Other Deductions (₹)</label><input type="number" id="taxOther" value="25000" oninput="calcTax()"></div>
+        </div>
+        <div class="calc-result">
+          <div class="grid2">
+            <div><div class="f12 text2 mb12">Old Regime</div><div class="calc-result-val" id="taxOld">₹2,84,700</div><div class="f12 text3 mt8" id="taxOldEff">Effective: 16.4%</div></div>
+            <div><div class="f12 text2 mb12">New Regime</div><div class="calc-result-val" id="taxNew" style="color:#3b82f6">₹3,12,000</div><div class="f12 text3 mt8" id="taxNewEff">Effective: 17.9%</div></div>
+          </div>
+          <div class="mt12"><span class="tag tag-green" id="taxRecommend">Old regime saves more for you</span></div>
+        </div>
+      </div>
+      <div id="calc-fd" class="card" style="display:none">
+        <div class="bold f13 mb12">FD Maturity Calculator</div>
+        <div class="grid3" style="gap:12px;margin-bottom:12px">
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Principal (₹)</label><input type="number" id="fdAmt" value="500000" oninput="calcFD()"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Annual Rate (%)</label><input type="number" id="fdRate" value="7.1" step="0.1" oninput="calcFD()"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Tenure (years)</label><input type="number" id="fdYears" value="3" oninput="calcFD()"></div>
+        </div>
+        <div class="calc-result">
+          <div class="f12 text2 mb12">Maturity Amount</div>
+          <div class="calc-result-val" id="fdResult">₹6,14,960</div>
+          <div class="grid3 mt12">
+            <div><div class="f12 text3">Principal</div><div class="bold mt8">₹5,00,000</div></div>
+            <div><div class="f12 text3">Interest Earned</div><div class="bold mt8 up" id="fdInterest">₹1,14,960</div></div>
+            <div><div class="f12 text3">Total Yield</div><div class="bold mt8 up" id="fdYield">23.0%</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NEWS -->
+    <div id="news" class="section">
+      <div class="sec-hdr mb12">
+        <div><div class="sec-title">Finance News</div><div class="sec-sub">India markets & policy updates</div></div>
+      </div>
+      <div class="grid2 mb12">
+        <div class="card" style="background:linear-gradient(135deg,rgba(0,212,170,.1),rgba(0,212,170,.02));border-color:rgba(0,212,170,.25)"><div class="f12 text3 mb12">SENSEX</div><div class="f20 up">79,486 <span class="f12">+0.62%</span></div></div>
+        <div class="card" style="background:linear-gradient(135deg,rgba(59,130,246,.1),rgba(59,130,246,.02));border-color:rgba(59,130,246,.25)"><div class="f12 text3 mb12">NIFTY 50</div><div class="f20 up">24,131 <span class="f12">+0.58%</span></div></div>
+      </div>
+      <div class="card">
+        <div class="news-item"><div class="news-dot" style="background:#00d4aa"></div><div><div class="bold f13">RBI holds repo rate at 6.25% — focus shifts to liquidity management</div><div class="f12 text3 mt8">Apr 17, 2026 · Policy</div></div></div>
+        <div class="news-item"><div class="news-dot" style="background:#3b82f6"></div><div><div class="bold f13">SEBI tightens expense ratio norms for smallcap and midcap funds</div><div class="f12 text3 mt8">Apr 16, 2026 · Regulation</div></div></div>
+        <div class="news-item"><div class="news-dot" style="background:#f59e0b"></div><div><div class="bold f13">Gold hits ₹95,400/10g — safe haven demand surges amid global uncertainty</div><div class="f12 text3 mt8">Apr 18, 2026 · Commodities</div></div></div>
+        <div class="news-item"><div class="news-dot" style="background:#8b5cf6"></div><div><div class="bold f13">ITR filing deadline for FY 2025–26 confirmed: July 31, 2026</div><div class="f12 text3 mt8">Apr 15, 2026 · Tax</div></div></div>
+        <div class="news-item"><div class="news-dot" style="background:#ef4444"></div><div><div class="bold f13">Infosys Q4 results: Net profit up 11.8% YoY, FY27 guidance raised</div><div class="f12 text3 mt8">Apr 17, 2026 · Earnings</div></div></div>
+        <div class="news-item"><div class="news-dot" style="background:#10b981"></div><div><div class="bold f13">SIP contributions hit record ₹25,926 Cr in March 2026 — AMFI data</div><div class="f12 text3 mt8">Apr 10, 2026 · Mutual Funds</div></div></div>
+        <div class="news-item" style="border:none"><div class="news-dot" style="background:#00d4aa"></div><div><div class="bold f13">67% of taxpayers now filing under new tax regime — Income Tax dept</div><div class="f12 text3 mt8">Apr 14, 2026 · Tax</div></div></div>
+      </div>
+    </div>
+
+    <!-- AI CHAT -->
+    <div id="chat" class="section">
+      <div class="sec-hdr mb12">
+        <div><div class="sec-title">AI Finance Advisor</div><div class="sec-sub">Powered by Claude · Voice enabled</div></div>
+        <span class="tag tag-green">Online</span>
+      </div>
+      <div class="chat-wrap">
+        <div class="chat-msgs" id="chatMsgs">
+          <div class="msg msg-ai">Namaste! 👋 I'm your FinVault AI advisor. Ask me anything about:<br><br>• Tax planning & ITR filing<br>• Mutual funds, SIP & stock advice<br>• Budget planning & expense reduction<br>• Loan, EMI & home buying<br>• Retirement & long-term wealth<br><br>Tap the 🎤 mic to speak, or type below!</div>
+        </div>
+        <div class="chat-input-row">
+          <button class="voice-btn idle" id="voiceBtn" onclick="toggleVoice()" title="Voice input">🎤</button>
+          <input type="text" class="chat-input" id="chatInput" placeholder="Ask about your finances..." onkeydown="if(event.key==='Enter')sendChat()">
+          <button class="btn btn-primary btn-sm" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+      <div class="card mt12">
+        <div class="bold f13 mb12">Quick Questions</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button class="btn btn-outline btn-sm" onclick="askQuick('How much tax do I owe this year under both regimes?')">Tax this year?</button>
+          <button class="btn btn-outline btn-sm" onclick="askQuick('Should I choose old or new tax regime?')">Old vs New regime</button>
+          <button class="btn btn-outline btn-sm" onclick="askQuick('How can I maximise my SIP returns?')">Maximise SIP</button>
+          <button class="btn btn-outline btn-sm" onclick="askQuick('Best way to save for retirement in India?')">Retirement planning</button>
+          <button class="btn btn-outline btn-sm" onclick="askQuick('Explain Form 16 in simple words')">Explain Form 16</button>
+          <button class="btn btn-outline btn-sm" onclick="askQuick('What is ELSS and how does it save tax?')">What is ELSS?</button>
+          <button class="btn btn-outline btn-sm" onclick="askQuick('How to build an emergency fund?')">Emergency fund</button>
+          <button class="btn btn-outline btn-sm" onclick="askQuick('Best mutual funds to invest in 2026?')">Best MF 2026</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROFILE -->
+    <div id="profile" class="section">
+      <div class="sec-hdr mb12"><div class="sec-title">My Profile</div></div>
+      <div class="card mb12" style="text-align:center">
+        <div class="profile-avatar" id="profileAvatar">U</div>
+        <div class="bold" style="font-size:18px" id="profileName">Your Name</div>
+        <div class="f13 text2 mt8" id="profileEmail">your@email.com</div>
+        <div class="tag tag-blue mt12">Free Plan</div>
+      </div>
+      <div class="card mb12">
+        <div class="bold f13 mb12">Financial Profile (for AI suggestions)</div>
+        <div class="grid2" style="gap:12px">
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Monthly Income (₹)</label><input type="number" id="prof-income" placeholder="e.g. 145000"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Monthly Expenses (₹)</label><input type="number" id="prof-expense" placeholder="e.g. 68000"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Total Savings (₹)</label><input type="number" id="prof-savings" placeholder="e.g. 820000"></div>
+          <div><label class="f12 text2" style="margin-bottom:4px;display:block">Annual Income (₹)</label><input type="number" id="prof-annual" placeholder="e.g. 1740000"></div>
+        </div>
+        <button class="btn btn-primary mt12" onclick="saveProfile()">Save Profile</button>
+      </div>
+      <div class="card">
+        <div class="bold f13 mb12">Savings Goals</div>
+        <div id="goalsEditor"></div>
+        <div class="grid3 mt12" style="gap:8px">
+          <input type="text" id="goal-name" placeholder="Goal name (e.g. Europe Trip)">
+          <input type="number" id="goal-target" placeholder="Target ₹">
+          <input type="number" id="goal-current" placeholder="Saved so far ₹">
+        </div>
+        <button class="btn btn-outline btn-sm mt12" onclick="addGoal()">+ Add Goal</button>
+      </div>
+    </div>
+
+  </div><!-- end main -->
+</div><!-- end app -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// =============================================
+// FIREBASE CONFIG — REPLACE WITH YOUR OWN
+// =============================================
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+// =============================================
+
+let db, storage, auth, currentUser = null;
+try {
+  firebase.initializeApp(firebaseConfig);
+  auth = firebase.auth();
+  db = firebase.firestore();
+  storage = firebase.storage();
+  auth.onAuthStateChanged(user => {
+    if(user){ currentUser=user; onLogin(user); }
+    else { showAuthScreen(); }
+  });
+} catch(e){ showAuthScreen(); }
+
+// AUTH
+function switchAuth(tab){
+  document.querySelectorAll('.auth-tab').forEach((t,i)=>{ t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='signup')); });
+  document.getElementById('loginForm').style.display = tab==='login'?'block':'none';
+  document.getElementById('signupForm').style.display = tab==='signup'?'block':'none';
+  document.getElementById('authErr').textContent='';
+}
+function showAuth(tab){ document.getElementById('landing').style.display='none'; document.getElementById('authOverlay').style.display='flex'; switchAuth(tab); }
+function showLanding(){ document.getElementById('authOverlay').style.display='none'; document.getElementById('landing').style.display='block'; }
+function setErr(msg){ document.getElementById('authErr').textContent=msg; }
+
+async function emailLogin(){
+  const email=document.getElementById('loginEmail').value, pass=document.getElementById('loginPass').value;
+  if(!email||!pass){setErr('Please fill all fields');return;}
+  try{ await auth.signInWithEmailAndPassword(email,pass); }
+  catch(e){ setErr(e.message.replace('Firebase: ','').replace(/\(.*\)/,'')); }
+}
+async function emailSignup(){
+  const name=document.getElementById('signupName').value, email=document.getElementById('signupEmail').value, pass=document.getElementById('signupPass').value;
+  if(!name||!email||!pass){setErr('Please fill all fields');return;}
+  try{
+    const cred = await auth.createUserWithEmailAndPassword(email,pass);
+    await cred.user.updateProfile({displayName:name});
+    await db.collection('users').doc(cred.user.uid).set({name,email,createdAt:new Date().toISOString()});
+  }catch(e){ setErr(e.message.replace('Firebase: ','').replace(/\(.*\)/,'')); }
+}
+async function googleLogin(){
+  const provider = new firebase.auth.GoogleAuthProvider();
+  try{ await auth.signInWithPopup(provider); }
+  catch(e){ setErr('Google sign-in failed. Try again.'); }
+}
+async function logout(){ await auth.signOut(); }
+function showAuthScreen(){ document.getElementById('authOverlay').style.display='flex'; document.getElementById('app').style.display='none'; document.getElementById('landing').style.display='none'; }
+
+async function onLogin(user){
+  document.getElementById('authOverlay').style.display='none';
+  document.getElementById('landing').style.display='none';
+  document.getElementById('app').style.display='block';
+  const name = user.displayName||user.email.split('@')[0];
+  const initials = name.split(' ').map(n=>n[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('userAvatar').textContent=initials;
+  document.getElementById('profileAvatar').textContent=initials;
+  document.getElementById('profileName').textContent=name;
+  document.getElementById('profileEmail').textContent=user.email;
+  document.getElementById('dashDate').textContent=new Date().toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+  await loadProfile();
+  await loadInvestments();
+  setTimeout(initCharts,100);
+}
+
+// PROFILE
+async function saveProfile(){
+  if(!currentUser) return;
+  const data={income:+document.getElementById('prof-income').value||0,expense:+document.getElementById('prof-expense').value||0,savings:+document.getElementById('prof-savings').value||0,annual:+document.getElementById('prof-annual').value||0};
+  await db.collection('users').doc(currentUser.uid).set(data,{merge:true});
+  updateDashboard(data); alert('Profile saved!');
+}
+async function loadProfile(){
+  if(!currentUser) return;
+  try{
+    const doc=await db.collection('users').doc(currentUser.uid).get();
+    if(doc.exists){ const d=doc.data(); document.getElementById('prof-income').value=d.income||''; document.getElementById('prof-expense').value=d.expense||''; document.getElementById('prof-savings').value=d.savings||''; document.getElementById('prof-annual').value=d.annual||''; updateDashboard(d); loadGoals(d.goals||[]); }
+  }catch(e){}
+}
+function updateDashboard(d){
+  if(d.income) document.getElementById('d-income').textContent='₹'+Number(d.income).toLocaleString('en-IN');
+  if(d.savings) document.getElementById('d-savings').textContent='₹'+Number(d.savings).toLocaleString('en-IN');
+  if(d.expense) document.getElementById('d-spend').textContent='₹'+Number(d.expense).toLocaleString('en-IN');
+}
+
+// GOALS
+let goals=[];
+async function addGoal(){
+  const name=document.getElementById('goal-name').value, target=+document.getElementById('goal-target').value, current=+document.getElementById('goal-current').value;
+  if(!name||!target){alert('Enter goal name and target');return;}
+  goals.push({name,target,current});
+  await db.collection('users').doc(currentUser.uid).set({goals},{ merge:true});
+  document.getElementById('goal-name').value=''; document.getElementById('goal-target').value=''; document.getElementById('goal-current').value='';
+  loadGoals(goals);
+}
+function loadGoals(g){ goals=g; renderGoals(); }
+function renderGoals(){
+  const c=document.getElementById('goalsContainer'); const e=document.getElementById('goalsEditor');
+  if(!goals.length){ c.innerHTML='<div class="text3 f12">No goals set. Add in Profile tab.</div>'; e&&(e.innerHTML=''); return; }
+  c.innerHTML=''; if(e) e.innerHTML='';
+  goals.forEach((g,i)=>{
+    const pct=Math.min(100,Math.round(g.current/g.target*100));
+    const div=document.createElement('div');
+    div.innerHTML=`<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span class="f12 text2">${g.name}</span><span class="f12 bold">₹${Number(g.current).toLocaleString('en-IN')} / ₹${Number(g.target).toLocaleString('en-IN')}</span></div><div class="prog-bar"><div class="prog-fill" style="width:${pct}%;background:var(--accent)"></div></div><div class="f12 text3 mt8">${pct}% complete</div>`;
+    c.appendChild(div);
+    if(e){ const ed=document.createElement('div'); ed.className='file-item'; ed.innerHTML=`<div style="flex:1"><span class="bold">${g.name}</span> — ${pct}%</div><button class="btn btn-sm btn-danger" onclick="removeGoal(${i})">Remove</button>`; e.appendChild(ed); }
+  });
+}
+async function removeGoal(i){ goals.splice(i,1); await db.collection('users').doc(currentUser.uid).set({goals},{merge:true}); loadGoals(goals); }
+
+// INVESTMENTS
+let investments=[];
+function openAddInvestment(){ const m=document.getElementById('addInvModal'); m.style.display=m.style.display==='none'?'block':'none'; }
+async function saveInvestment(){
+  if(!currentUser) return;
+  const inv={name:document.getElementById('inv-name').value,type:document.getElementById('inv-type').value,invested:+document.getElementById('inv-invested').value||0,current:+document.getElementById('inv-current').value||0,addedAt:new Date().toISOString()};
+  if(!inv.name){alert('Enter investment name');return;}
+  await db.collection('users').doc(currentUser.uid).collection('investments').add(inv);
+  document.getElementById('addInvModal').style.display='none';
+  ['inv-name','inv-invested','inv-current'].forEach(id=>document.getElementById(id).value='');
+  await loadInvestments();
+}
+async function loadInvestments(){
+  if(!currentUser) return;
+  try{
+    const snap=await db.collection('users').doc(currentUser.uid).collection('investments').get();
+    investments=snap.docs.map(d=>({id:d.id,...d.data()}));
+    renderInvestments();
+  }catch(e){ investments=[]; renderInvestments(); }
+}
+function renderInvestments(){
+  const totals={mf:0,st:0,ppf:0,gf:0,invest:0};
+  investments.forEach(inv=>{
+    const v=inv.current||0; totals.invest+=v;
+    if(inv.type==='Mutual Fund') totals.mf+=v;
+    else if(inv.type==='Stock') totals.st+=v;
+    else if(inv.type==='PPF/EPF') totals.ppf+=v;
+    else totals.gf+=v;
+  });
+  const f=n=>'₹'+Number(n).toLocaleString('en-IN');
+  document.getElementById('mf-total').textContent=f(totals.mf);
+  document.getElementById('st-total').textContent=f(totals.st);
+  document.getElementById('ppf-total').textContent=f(totals.ppf);
+  document.getElementById('gf-total').textContent=f(totals.gf);
+  document.getElementById('d-invest').textContent=f(totals.invest);
+  document.getElementById('portfolioTotal').textContent=`Total value: ${f(totals.invest)}`;
+  const table=document.getElementById('investmentTable');
+  if(!investments.length){ table.innerHTML='<div class="f12 text3">No investments yet. Click + Add.</div>'; return; }
+  let html='<table><thead><tr><th>Name</th><th>Type</th><th>Invested</th><th>Current</th><th>Return</th></tr></thead><tbody>';
+  investments.forEach(inv=>{
+    const ret=((inv.current-inv.invested)/inv.invested*100).toFixed(1);
+    const cls=inv.current>=inv.invested?'up':'down';
+    html+=`<tr><td class="bold">${inv.name}</td><td>${inv.type}</td><td class="text2">₹${Number(inv.invested).toLocaleString('en-IN')}</td><td class="bold">₹${Number(inv.current).toLocaleString('en-IN')}</td><td class="${cls}">${ret}%</td></tr>`;
+  });
+  html+='</tbody></table>';
+  table.innerHTML=html;
+}
+
+// FILE UPLOAD
+async function handleUpload(event){
+  const files=event.target.files;
+  for(const file of files){
+    const name=file.name.toLowerCase();
+    const category = name.includes('salary')||name.includes('slip')?'salary': name.includes('form16')||name.includes('form-16')?'form16':'other';
+    const docData={name:file.name,size:file.size,category,uploadedAt:new Date().toISOString(),uid:currentUser?.uid||'demo'};
+    try{
+      if(storage && currentUser){
+        const ref=storage.ref(`users/${currentUser.uid}/docs/${Date.now()}_${file.name}`);
+        await ref.put(file);
+        docData.url=await ref.getDownloadURL();
+        await db.collection('users').doc(currentUser.uid).collection('documents').add(docData);
+      }
+    }catch(e){}
+    renderFileItem(category, file.name, file.size, docData.url);
+  }
+  event.target.value='';
+}
+function renderFileItem(category, name, size, url){
+  const listId={salary:'salaryFilesList',form16:'form16List',other:'otherFilesList'}[category]||'otherFilesList';
+  const list=document.getElementById(listId);
+  if(list.querySelector('.f12.text3')) list.innerHTML='';
+  const div=document.createElement('div'); div.className='file-item';
+  div.innerHTML=`<div class="file-icon" style="background:rgba(0,212,170,.12)">📄</div><div style="flex:1"><div class="bold f13">${name}</div><div class="f12 text3">${(size/1024).toFixed(1)} KB · Just uploaded</div></div>${url?`<a href="${url}" target="_blank" class="btn btn-sm btn-outline">View</a>`:''}<span class="tag tag-green">Saved</span>`;
+  list.appendChild(div);
+}
+
+// CHARTS
+let chartsInited=false;
+function initCharts(){
+  if(chartsInited) return; chartsInited=true;
+  new Chart(document.getElementById('spendChart'),{
+    type:'doughnut',
+    data:{labels:['Rent','Food','EMI','Transport','Other'],datasets:[{data:[35,20,15,12,18],backgroundColor:['#3b82f6','#00d4aa','#f59e0b','#8b5cf6','#ef4444'],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{display:false}}}
+  });
+  const leg=document.getElementById('spendLegend');
+  [['#3b82f6','Rent 35%'],['#00d4aa','Food 20%'],['#f59e0b','EMI 15%'],['#8b5cf6','Transport 12%'],['#ef4444','Other 18%']].forEach(([c,l])=>{ const s=document.createElement('span'); s.innerHTML=`<span style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2)"><span style="width:8px;height:8px;border-radius:2px;background:${c};display:inline-block"></span>${l}</span>`; leg.appendChild(s); });
+  new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{labels:['Nov','Dec','Jan','Feb','Mar','Apr'],datasets:[{label:'Income',data:[130000,135000,138000,138000,141000,145000],borderColor:'#00d4aa',tension:.4,fill:false,borderWidth:2,pointRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#64748b',font:{size:11}}},y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#64748b',font:{size:11},callback:v=>'₹'+(v/100000).toFixed(1)+'L'}}}}
+  });
+}
+
+// TAB
+function showTab(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const map={dashboard:0,documents:1,investments:2,calculator:3,news:4,chat:5,profile:6};
+  const tabs=document.querySelectorAll('.tab');
+  if(tabs[map[id]]) tabs[map[id]].classList.add('active');
+  if(id==='dashboard') setTimeout(initCharts,50);
+}
+
+// CALCULATORS
+function switchCalc(id,btn){
+  ['emi','sip','tax','fd'].forEach(c=>document.getElementById('calc-'+c).style.display=c===id?'block':'none');
+  document.querySelectorAll('#calcTabs .btn').forEach(b=>b.className='btn btn-outline btn-sm');
+  btn.className='btn btn-primary btn-sm';
+}
+const fmt=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+function calcEMI(){
+  const P=+document.getElementById('loanAmt').value,R=(+document.getElementById('loanRate').value)/1200,N=+document.getElementById('loanTenure').value;
+  if(!P||!R||!N)return; const emi=P*R*Math.pow(1+R,N)/(Math.pow(1+R,N)-1),total=emi*N;
+  document.getElementById('emiResult').textContent=fmt(emi)+'/mo'; document.getElementById('emiTotal').textContent=fmt(total); document.getElementById('emiInterest').textContent=fmt(total-P); document.getElementById('emiPrincipal').textContent=fmt(P);
+}
+function calcSIP(){
+  const m=+document.getElementById('sipAmt').value,r=(+document.getElementById('sipRate').value)/1200,n=+document.getElementById('sipYears').value*12;
+  const mat=m*((Math.pow(1+r,n)-1)/r)*(1+r),inv=m*n;
+  document.getElementById('sipResult').textContent=fmt(mat); document.getElementById('sipInvested').textContent=fmt(inv); document.getElementById('sipReturns').textContent=fmt(mat-inv); document.getElementById('sipGain').textContent=((mat-inv)/inv*100).toFixed(1)+'%';
+}
+function calcTax(){
+  const inc=+document.getElementById('taxIncome').value,c80=Math.min(+document.getElementById('tax80c').value,150000),hra=+document.getElementById('taxHRA').value,other=+document.getElementById('taxOther').value;
+  const to=Math.max(0,inc-c80-hra-other-50000);
+  let ot=0; if(to>1500000)ot=262500+(to-1500000)*.3; else if(to>1000000)ot=112500+(to-1000000)*.2; else if(to>500000)ot=12500+(to-500000)*.2; else if(to>250000)ot=(to-250000)*.05; ot*=1.04;
+  const tn=Math.max(0,inc-75000); let nt=0; if(tn>1500000)nt=170000+(tn-1500000)*.3; else if(tn>1200000)nt=80000+(tn-1200000)*.3; else if(tn>1000000)nt=60000+(tn-1000000)*.2; else if(tn>700000)nt=30000+(tn-700000)*.1; else if(tn>400000)nt=(tn-400000)*.05; nt*=1.04;
+  document.getElementById('taxOld').textContent=fmt(ot); document.getElementById('taxNew').textContent=fmt(nt); document.getElementById('taxOldEff').textContent='Effective: '+(ot/inc*100).toFixed(1)+'%'; document.getElementById('taxNewEff').textContent='Effective: '+(nt/inc*100).toFixed(1)+'%';
+  document.getElementById('taxRecommend').textContent=ot<nt?'Old regime saves more for you':'New regime saves more for you';
+  document.getElementById('taxRecommend').className=ot<nt?'tag tag-green':'tag tag-blue';
+}
+function calcFD(){
+  const P=+document.getElementById('fdAmt').value,r=+document.getElementById('fdRate').value/100,n=+document.getElementById('fdYears').value;
+  const mat=P*Math.pow(1+r/4,4*n);
+  document.getElementById('fdResult').textContent=fmt(mat); document.getElementById('fdInterest').textContent=fmt(mat-P); document.getElementById('fdYield').textContent=((mat-P)/P*100).toFixed(1)+'%';
+}
+calcEMI(); calcSIP(); calcTax(); calcFD();
+
+// VOICE
+let recognition=null,isListening=false;
+function toggleVoice(){
+  if(!('webkitSpeechRecognition'in window||'SpeechRecognition'in window)){alert('Voice requires Chrome browser');return;}
+  if(isListening){recognition&&recognition.stop();return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  recognition=new SR(); recognition.lang='en-IN'; recognition.continuous=false; recognition.interimResults=false;
+  recognition.onstart=()=>{isListening=true;document.getElementById('voiceBtn').className='voice-btn listening';document.getElementById('voiceBtn').textContent='🔴';};
+  recognition.onresult=e=>{document.getElementById('chatInput').value=e.results[0][0].transcript;};
+  recognition.onend=()=>{isListening=false;document.getElementById('voiceBtn').className='voice-btn idle';document.getElementById('voiceBtn').textContent='🎤';sendChat();};
+  recognition.start();
+}
+
+// AI CHAT
+const getSystemPrompt=()=>{
+  const income=document.getElementById('prof-income')?.value||'unknown';
+  const expense=document.getElementById('prof-expense')?.value||'unknown';
+  const savings=document.getElementById('prof-savings')?.value||'unknown';
+  return `You are FinVault AI — a friendly and knowledgeable personal finance advisor for Indian users. The user's profile: Monthly income: ₹${income}, Monthly expenses: ₹${expense}, Total savings: ₹${savings}. Be specific, actionable, and friendly. Use Indian context (₹, Indian tax laws, RBI, SEBI, PPF, ELSS, NPS etc.). Keep replies under 150 words. You can respond in Hindi if the user writes in Hindi.`;
+};
+async function sendChat(){
+  const input=document.getElementById('chatInput'),msg=input.value.trim();
+  if(!msg)return; input.value='';
+  addMsg(msg,'user'); const typing=addTyping();
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:400,system:getSystemPrompt(),messages:[{role:'user',content:msg}]})});
+    const data=await res.json(); typing.remove();
+    const reply=data.content?.[0]?.text||'Sorry, could not connect. Please try again.';
+    addMsg(reply,'ai');
+    if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance(reply.replace(/₹/g,'rupees ').replace(/\*/g,'')); u.rate=.95;u.pitch=1;window.speechSynthesis.speak(u);}
+  }catch(e){typing.remove();addMsg('Connection error. Please try again.','ai');}
+}
+function addMsg(text,type){const m=document.getElementById('chatMsgs'),d=document.createElement('div');d.className='msg msg-'+type;d.textContent=text;m.appendChild(d);m.scrollTop=m.scrollHeight;return d;}
+function addTyping(){const m=document.getElementById('chatMsgs'),d=document.createElement('div');d.className='msg msg-ai typing';d.innerHTML='<span></span><span></span><span></span>';m.appendChild(d);m.scrollTop=m.scrollHeight;return d;}
+function askQuick(q){document.getElementById('chatInput').value=q;sendChat();}
+</script>
+</body>
+</html>
